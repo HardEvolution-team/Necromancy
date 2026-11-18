@@ -10,6 +10,7 @@ import com.electrifiedded.necromancy.item.ItemGeneric;
 import com.electrifiedded.necromancy.sound.NecroSounds;
 import net.minecraft.entity.Entity;
 import net.minecraft.entity.EntityAgeable;
+import net.minecraft.entity.EntityLiving;
 import net.minecraft.entity.EntityLivingBase;
 import net.minecraft.entity.IRangedAttackMob;
 import net.minecraft.entity.SharedMonsterAttributes;
@@ -24,6 +25,11 @@ import net.minecraft.entity.ai.EntityAISwimming;
 import net.minecraft.entity.ai.EntityAITempt;
 import net.minecraft.entity.ai.EntityAIWander;
 import net.minecraft.entity.ai.EntityAIWatchClosest;
+import net.minecraft.entity.ai.EntityAINearestAttackableTarget;
+import net.minecraft.entity.monster.EntityCreeper;
+import net.minecraft.entity.monster.EntityGhast;
+import net.minecraft.entity.monster.IMob;
+import net.minecraft.entity.passive.AbstractHorse;
 import net.minecraft.entity.passive.EntityTameable;
 import net.minecraft.entity.player.EntityPlayer;
 import net.minecraft.init.Items;
@@ -56,7 +62,7 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
     @SuppressWarnings("unchecked")
     private static final DataParameter<String>[] PARTS = new DataParameter[]{HEAD, TORSO, ARM_LEFT, ARM_RIGHT, LEGS};
 
-    private boolean isAgressive;
+    private boolean counted;
     private int attackTimer;
     private int rangedAttackTimer;
 
@@ -88,7 +94,12 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
         tasks.addTask(10, new EntityAILookIdle(this));
         targetTasks.addTask(1, new EntityAIOwnerHurtByTarget(this));
         targetTasks.addTask(2, new EntityAIOwnerHurtTarget(this));
-        targetTasks.addTask(3, new EntityAIHurtByTarget(this, true));
+        targetTasks.addTask(3, new EntityAIHurtByTarget(this, false));
+        // players the owner marked as enemy (or everyone not friendly in aggressive mode)
+        targetTasks.addTask(4, new EntityAINearestAttackableTarget<>(this, EntityPlayer.class, 10, true, false, this::isHostilePlayer));
+        // hostile monsters near the minion, so it actually guards its master
+        targetTasks.addTask(5, new EntityAINearestAttackableTarget<>(this, EntityLiving.class, 10, true, false,
+                e -> e instanceof IMob && !(e instanceof EntityCreeper) && !(e instanceof EntityMinion) && isTamed() && !isSitting()));
     }
 
     @Override
@@ -147,6 +158,7 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
         tag.setString("armRight", names[3]);
         tag.setString("leg", names[4]);
         tag.setBoolean("Saddle", getSaddled());
+        tag.setBoolean("NecroCounted", counted);
     }
 
     @Override
@@ -154,6 +166,8 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
         super.readEntityFromNBT(tag);
         setBodyPartNames(new String[]{tag.getString("head"), tag.getString("body"), tag.getString("armLeft"), tag.getString("armRight"), tag.getString("leg")});
         setSaddled(tag.getBoolean("Saddle"));
+        counted = tag.getBoolean("NecroCounted");
+        if (getOwnerId() != null) setTamed(true);
     }
 
     @Override
@@ -170,11 +184,10 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
             }
         }
 
-        EntityLivingBase owner = getOwner();
-        if (owner instanceof EntityPlayer player) {
-            return target.attackEntityFrom(DamageSource.causePlayerDamage(player), damage);
-        }
-        return target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+        // mob damage (like wolves): no friendly-fire blame on the owner, villagers/golems don't turn on the player
+        boolean hit = target.attackEntityFrom(DamageSource.causeMobDamage(this), damage);
+        if (hit) applyEnchantments(this, target);
+        return hit;
     }
 
     @Override
@@ -228,21 +241,65 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
     public void onUpdate() {
         super.onUpdate();
         if (!world.isRemote) {
-            EntityLivingBase owner = getOwner();
-            if (owner != null) {
-                List<EntityPlayer> list = world.getEntitiesWithinAABB(EntityPlayer.class, getEntityBoundingBox().grow(10D, 4.0D, 10D));
-                NBTTagCompound nbt = owner.getEntityData();
-                isAgressive = nbt.getBoolean("aggressive");
-                for (EntityPlayer player : list) {
-                    String relation = nbt.getString(player.getName());
-                    if (relation.equals("enemy")) {
-                        setAttackTarget(player);
-                    } else if (relation.isEmpty() && isAgressive && player != owner) {
-                        setAttackTarget(player);
-                    }
-                }
+            if (!counted && getOwnerId() != null) {
+                counted = true;
+                MinionCounter.get(world).add(getOwnerId(), 1);
+            }
+            EntityLivingBase target = getAttackTarget();
+            if (target != null && (!target.isEntityAlive() || !shouldAttackEntity(target, getOwner())
+                    || (target instanceof EntityPlayer p && (p.isCreative() || p.isSpectator())))) {
+                setAttackTarget(null);
             }
         }
+    }
+
+    /** Target filter for player targets: explicit enemies always, strangers only in aggressive mode. */
+    private boolean isHostilePlayer(@Nullable EntityPlayer player) {
+        if (player == null || isSitting() || !(getOwner() instanceof EntityPlayer owner)) return false;
+        if (player == owner || player.isCreative() || player.isSpectator()) return false;
+        MinionSettings.Relation rel = MinionSettings.getRelation(owner, player.getName());
+        return rel == MinionSettings.Relation.ENEMY || (rel == MinionSettings.Relation.NEUTRAL && MinionSettings.isAggressive(owner));
+    }
+
+    @Override
+    public boolean shouldAttackEntity(EntityLivingBase target, @Nullable EntityLivingBase owner) {
+        if (target == this || target == owner) return false;
+        if (target instanceof EntityGhast) return false;
+        if (target instanceof EntityTameable tame && tame.isTamed() && owner != null && owner.getUniqueID().equals(tame.getOwnerId())) return false;
+        if (target instanceof AbstractHorse horse && horse.isTame() && owner != null && owner.getUniqueID().equals(horse.getOwnerUniqueId())) return false;
+        if (owner instanceof EntityPlayer o && target instanceof EntityPlayer p) {
+            if (MinionSettings.getRelation(o, p.getName()) == MinionSettings.Relation.FRIEND) return false;
+            return o.canAttackPlayer(p);
+        }
+        return true;
+    }
+
+    @Override
+    public void setRevengeTarget(@Nullable EntityLivingBase attacker) {
+        // never retaliate against the master or its own pets (accidental hits, sweep attacks)
+        if (attacker != null && !shouldAttackEntity(attacker, getOwner())) return;
+        super.setRevengeTarget(attacker);
+    }
+
+    @Override
+    public boolean isOnSameTeam(Entity other) {
+        if (isTamed()) {
+            EntityLivingBase owner = getOwner();
+            if (other == owner) return true;
+            if (other instanceof EntityTameable tame && getOwnerId() != null && getOwnerId().equals(tame.getOwnerId())) return true;
+            if (owner != null) return owner.isOnSameTeam(other);
+        }
+        return super.isOnSameTeam(other);
+    }
+
+    @Override
+    public boolean isBreedingItem(ItemStack stack) {
+        return false;
+    }
+
+    @Override
+    protected boolean canDespawn() {
+        return false;
     }
 
     @Override
@@ -360,10 +417,11 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
 
     @Override
     public void onDeath(DamageSource cause) {
+        boolean wasDead = dead;
         super.onDeath(cause);
-        EntityLivingBase owner = getOwner();
-        if (owner != null && !world.isRemote) {
-            owner.getEntityData().setInteger("minions", owner.getEntityData().getInteger("minions") - 1);
+        if (!world.isRemote && !wasDead && counted) {
+            counted = false;
+            MinionCounter.get(world).add(getOwnerId(), -1);
         }
     }
 
@@ -385,9 +443,13 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
 
         if (attackTimer > 0) {
             attackTimer--;
-        } else if (!world.isRemote && getAttackTarget() != null && rangedAttackTimer == 0) {
-            attackEntityWithRangedAttack(getAttackTarget(), 0);
-            rangedAttackTimer = 60;
+        } else if (!world.isRemote && rangedAttackTimer == 0) {
+            EntityLivingBase target = getAttackTarget();
+            if (target != null && target.isEntityAlive() && getDistanceSq(target) < 16 * 16 && canEntityBeSeen(target)
+                    && "Isaac".equals(getBodyPartsNames()[0])) {
+                attackEntityWithRangedAttack(target, 0);
+                rangedAttackTimer = 60;
+            }
         }
 
         if (rangedAttackTimer > 0) {

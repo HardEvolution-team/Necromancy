@@ -25,7 +25,7 @@ public class ItemGeneric extends Item {
 
     @Override
     public boolean onLeftClickEntity(ItemStack stack, EntityPlayer player, Entity entity) {
-        if (stack.getMetadata() == 0 && LegacyInventory.consumeInventoryItem(player.inventory, Items.GLASS_BOTTLE)) {
+        if (!player.world.isRemote && entity instanceof net.minecraft.entity.EntityLivingBase && stack.getMetadata() == 0 && LegacyInventory.consumeInventoryItem(player.inventory, Items.GLASS_BOTTLE)) {
             stack.shrink(1);
             ItemStack blood = new ItemStack(RegistryNecromancyItems.genericItems, 1, 2);
             if (!player.inventory.addItemStackToInventory(blood)) {

@@ -43,13 +43,13 @@ public class TileEntityAltar extends TileEntity implements IInventory {
 
     public void spawn(EntityPlayer user) {
         if (world.isRemote) return;
-        if (Necromancy.instance.maxSpawn != -1 && user.getEntityData().getInteger("minions") >= Necromancy.instance.maxSpawn) {
+        if (Necromancy.instance.maxSpawn != -1 && com.electrifiedded.necromancy.entity.MinionCounter.get(world).count(user.getUniqueID()) >= Necromancy.instance.maxSpawn) {
             user.sendMessage(new TextComponentString("<Death> Mortal fool! Thou shan't never grow that strong."));
             world.addWeatherEffect(new EntityLightningBolt(world, pos.getX(), pos.getY(), pos.getZ(), false));
             return;
         }
         EntityMinion minionSpawned = new EntityMinion(world, getPartNames(), user);
-        minionSpawned.setPosition(pos.getX(), pos.getY() + 1, pos.getZ());
+        minionSpawned.setPosition(pos.getX() + 0.5D, pos.getY() + 1, pos.getZ() + 0.5D);
         minionSpawned.calculateAttributes();
         world.spawnEntity(minionSpawned);
         Necromancy.loggerNecromancy.info(minionSpawned.toString());
@@ -59,7 +59,6 @@ public class TileEntityAltar extends TileEntity implements IInventory {
                 decrStackSize(x, 1);
             }
         }
-        user.getEntityData().setInteger("minions", user.getEntityData().getInteger("minions") + 1);
         minionSpawned.playSound(NecroSounds.SPAWN, 1.0F, 1.0F / (minionSpawned.getRNG().nextFloat() * 0.4F + 0.8F));
         markDirty();
     }

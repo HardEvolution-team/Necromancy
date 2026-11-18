@@ -49,8 +49,25 @@ public class ForgeEventHandler {
     }
 
     @SubscribeEvent
+    public void onSoulHarvest(LivingDeathEvent evt) {
+        net.minecraft.entity.EntityLivingBase target = evt.getEntityLiving();
+        if (target.world.isRemote || target instanceof com.electrifiedded.necromancy.entity.EntityMinion) return;
+        if (!(evt.getSource().getTrueSource() instanceof EntityPlayer player)) return;
+        if (evt.getSource().getImmediateSource() != player) return; // melee only
+        if (!(player.getHeldItemMainhand().getItem() instanceof com.electrifiedded.necromancy.item.ItemScythe)) return;
+        if (!com.electrifiedded.archaiclib.legacy.entity.LegacyInventory.consumeInventoryItem(player.inventory, Items.GLASS_BOTTLE)) return;
+        ItemStack soul = ItemGeneric.getItemStackFromName("Soul in a Jar");
+        give(player, soul);
+        if (target.world instanceof net.minecraft.world.WorldServer ws) {
+            ws.spawnParticle(net.minecraft.util.EnumParticleTypes.SPELL_WITCH, target.posX, target.posY + target.height * 0.5D, target.posZ,
+                    30, target.width * 0.5D, target.height * 0.5D, target.width * 0.5D, 0.05D);
+        }
+        target.playSound(net.minecraft.init.SoundEvents.ENTITY_ZOMBIE_VILLAGER_CURE, 0.6F, 1.6F);
+    }
+
+    @SubscribeEvent
     public void onLivingDeath(LivingDeathEvent evt) {
-        if (evt.getEntity() instanceof EntityLiving && !evt.getEntity().world.isRemote) {
+        if (evt.getEntity() instanceof EntityLiving && !(evt.getEntity() instanceof com.electrifiedded.necromancy.entity.EntityMinion) && !evt.getEntity().world.isRemote) {
             int meta = switch (evt.getEntity().world.rand.nextInt(100)) {
                 case 0 -> 0;
                 case 1 -> 1;

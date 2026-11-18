@@ -24,7 +24,7 @@ public class CommandMinion extends CommandBase {
 
     @Override
     public String getUsage(ICommandSender sender) {
-        return "/minion <set aggressive|passive | friend <player> | enemy <player>>";
+        return "/minion <set aggressive|passive | friend <player> | enemy <player> | neutral <player>>";
     }
 
     @Override
@@ -41,26 +41,29 @@ public class CommandMinion extends CommandBase {
     public void execute(MinecraftServer server, ICommandSender sender, String[] args) throws CommandException {
         if (args.length < 2) throw new WrongUsageException(getUsage(sender));
         EntityPlayerMP player = getCommandSenderAsPlayer(sender);
-        NBTTagCompound nbt = player.getEntityData();
         switch (args[0]) {
             case "set" -> {
                 if (args[1].equals("aggressive")) {
-                    nbt.setBoolean("aggressive", true);
+                    com.electrifiedded.necromancy.entity.MinionSettings.setAggressive(player, true);
                     sender.sendMessage(new TextComponentString("Minions are set to aggressive"));
                 } else if (args[1].equals("passive")) {
-                    nbt.setBoolean("aggressive", false);
+                    com.electrifiedded.necromancy.entity.MinionSettings.setAggressive(player, false);
                     sender.sendMessage(new TextComponentString("Minions are set to passive"));
                 } else {
                     throw new WrongUsageException(getUsage(sender));
                 }
             }
             case "friend" -> {
-                nbt.setString(args[1], "friend");
+                com.electrifiedded.necromancy.entity.MinionSettings.setRelation(player, args[1], com.electrifiedded.necromancy.entity.MinionSettings.Relation.FRIEND);
                 sender.sendMessage(new TextComponentString(args[1] + " is now a friend"));
             }
             case "enemy" -> {
-                nbt.setString(args[1], "enemy");
+                com.electrifiedded.necromancy.entity.MinionSettings.setRelation(player, args[1], com.electrifiedded.necromancy.entity.MinionSettings.Relation.ENEMY);
                 sender.sendMessage(new TextComponentString(args[1] + " is now an enemy"));
+            }
+            case "neutral" -> {
+                com.electrifiedded.necromancy.entity.MinionSettings.setRelation(player, args[1], com.electrifiedded.necromancy.entity.MinionSettings.Relation.NEUTRAL);
+                sender.sendMessage(new TextComponentString(args[1] + " is now neutral"));
             }
             default -> throw new WrongUsageException(getUsage(sender));
         }
@@ -68,10 +71,10 @@ public class CommandMinion extends CommandBase {
 
     @Override
     public List<String> getTabCompletions(MinecraftServer server, ICommandSender sender, String[] args, @Nullable BlockPos targetPos) {
-        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "set", "friend", "enemy");
+        if (args.length == 1) return getListOfStringsMatchingLastWord(args, "set", "friend", "enemy", "neutral");
         if (args.length == 2) {
             if (args[0].equals("set")) return getListOfStringsMatchingLastWord(args, "aggressive", "passive");
-            if (args[0].equals("friend") || args[0].equals("enemy")) return getListOfStringsMatchingLastWord(args, server.getOnlinePlayerNames());
+            if (args[0].equals("friend") || args[0].equals("enemy") || args[0].equals("neutral")) return getListOfStringsMatchingLastWord(args, server.getOnlinePlayerNames());
         }
         return Collections.emptyList();
     }

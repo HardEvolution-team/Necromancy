@@ -45,7 +45,10 @@ public class EntityTear extends EntityThrowable {
     @Override
     protected void onImpact(RayTraceResult result) {
         if (result.entityHit != null) {
-            if (result.entityHit == getThrower() && ticksExisted < 5) return;
+            EntityLivingBase thrower = getThrower();
+            if (result.entityHit == thrower) return;
+            if (thrower != null && thrower.isOnSameTeam(result.entityHit)) return; // minion tears don't hit the owner/allies
+            if (world.isRemote) return;
             result.entityHit.attackEntityFrom(DamageSource.causeThrownDamage(this, getThrower()), damage);
         }
         if (!world.isRemote) {

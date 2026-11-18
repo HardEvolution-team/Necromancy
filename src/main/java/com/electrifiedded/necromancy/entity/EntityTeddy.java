@@ -108,7 +108,11 @@ public class EntityTeddy extends EntityTameable {
     @Override
     public boolean processInteract(EntityPlayer player, EnumHand hand) {
         if (hand != EnumHand.MAIN_HAND) return false;
-        setOwnerId(player.getUniqueID());
+        if (getOwnerId() == null) {
+            setOwnerId(player.getUniqueID());
+        } else if (!isOwner(player)) {
+            return false;
+        }
         switch (entityState) {
             case WALKING -> {
                 entityState = EntityState.DEFENDING;
