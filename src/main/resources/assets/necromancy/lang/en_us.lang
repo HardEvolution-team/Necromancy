@@ -101,3 +101,24 @@ tile.skullWall.name=Skull Wall
 item.ItemNecromancy.name=Necromancy Item
 item.Organs.name=Organ
 item.BodyParts.name=Body Part
+
+# Mutant Creatures integration
+MutantZombie Head=Mutant Zombie Head
+MutantZombie Torso=Mutant Zombie Torso
+MutantZombie Arm=Mutant Zombie Arm
+MutantZombie Legs=Mutant Zombie Legs
+MutantSkeleton Head=Mutant Skeleton Skull
+MutantSkeleton Torso=Mutant Skeleton Rib Cage
+MutantSkeleton Arm=Mutant Skeleton Arm
+MutantSkeleton Legs=Mutant Skeleton Legs
+MutantEnderman Head=Mutant Enderman Head
+MutantEnderman Torso=Mutant Enderman Torso
+MutantEnderman Arm=Mutant Enderman Arm
+MutantEnderman Legs=Mutant Enderman Legs
+MutantCreeper Head=Mutant Creeper Head
+MutantCreeper Torso=Mutant Creeper Torso
+MutantCreeper Legs=Mutant Creeper Legs
+item.necromancy.mutant_tissue.zombie.name=Mutant Zombie Flesh
+item.necromancy.mutant_tissue.enderman.name=Mutant Enderman Flesh
+item.necromancy.mutant_tissue.creeper.name=Mutant Creeper Flesh
+necromancy.jei.sewing=Sewing Machine

@@ -182,4 +182,44 @@ public abstract class NecroEntityBase {
 
     public void attackEntityAsMob(EntityMinion minion, BodyPartLocation location, Entity target, float damage) {
     }
+
+    /** Buffs/debuffs this part gives a minion working as a villager (Helpful Villagers). */
+    public WorkTraits getWorkTraits(BodyPartLocation location) {
+        return DefaultWorkTraits.get(mobName, location);
+    }
+
+    /** Scale the part is drawn at by {@link #preRender} (the minion model needs it to fit the parts together). */
+    @SideOnly(Side.CLIENT)
+    public float partScale(BodyPartLocation location) {
+        return 1.0F;
+    }
+
+    /**
+     * Where a head ({@code Head}) or an arm ({@code ArmLeft}/{@code ArmRight}) joins this mob's torso, in the
+     * torso group's own coordinates (pixels, rest pose), or null to let the minion model guess from the bounds.
+     */
+    @SideOnly(Side.CLIENT)
+    public float[] socket(BodyPartLocation which, BodyPart[] torso) {
+        return null;
+    }
+
+    /** Pixels a head of another mob is raised above the neck socket (when the own head sits sunk in the body). */
+    @SideOnly(Side.CLIENT)
+    public float foreignHeadLift() {
+        return 0;
+    }
+
+    /** True when this mob's parts play their own attack animations ({@link MinionAnim}) instead of the generic arm blow. */
+    public boolean animatesAttacks() {
+        return false;
+    }
+
+    /**
+     * Where the torso sits on these legs (legs' own pixels, rest pose), when that is not the top of the legs:
+     * spread legs whose knees rise above the body. Null = on top of the legs.
+     */
+    @SideOnly(Side.CLIENT)
+    public float[] hip(BodyPart[] legs) {
+        return null;
+    }
 }

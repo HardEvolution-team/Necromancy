@@ -20,6 +20,11 @@ dependencies {
         compileOnly "com.cleanroommc:lwjglx:1.0.0"
     }
     modImplementation files("${rootDir}/../ArchaicLib/build/libs/archaiclib-${archaiclib_version}-dev.jar")
+    // optional integration: minions as Helpful Villagers workers (-Pwith_hv=true also puts it in the dev runs)
+    modCompileOnly files("${rootDir}/../HelpfulVillagers/build/libs/helpfulvillagers-${helpfulvillagers_version}-dev.jar")
+    if (project.hasProperty('with_hv') && project.with_hv.toBoolean()) {
+        modRuntimeOnly files("${rootDir}/../HelpfulVillagers/build/libs/helpfulvillagers-${helpfulvillagers_version}-dev.jar")
+    }
 
 
 

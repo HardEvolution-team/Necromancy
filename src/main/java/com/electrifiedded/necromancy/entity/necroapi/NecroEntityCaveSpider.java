@@ -43,6 +43,13 @@ public class NecroEntityCaveSpider extends NecroEntitySpider
 
     @Override
     @SideOnly(Side.CLIENT)
+    public float partScale(BodyPartLocation location)
+    {
+        return 0.7F;
+    }
+
+    @Override
+    @SideOnly(Side.CLIENT)
     public void postRender(Entity entity, BodyPart[] parts, BodyPartLocation location, ModelBase model)
     {
         GL11.glPopMatrix();

@@ -15,6 +15,10 @@ public class EntityTear extends EntityThrowable {
     protected float damage = 3f;
     protected EnumParticleTypes particle = EnumParticleTypes.WATER_SPLASH;
 
+    public void setDamage(float damage) {
+        this.damage = damage;
+    }
+
     public EntityTear(World world) {
         super(world);
     }

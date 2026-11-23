@@ -37,6 +37,7 @@ public class ItemBodyPart extends Item {
         addParts("Sheep", "Head", "Torso", "Arm", "Legs");
         addParts("IronGolem", "Head", "Torso", "Arm", "Legs");
         addParts("Wolf", "Head");
+        com.electrifiedded.necromancy.compat.mutants.MutantCompat.addPartNames(this);
     }
 
     @Override

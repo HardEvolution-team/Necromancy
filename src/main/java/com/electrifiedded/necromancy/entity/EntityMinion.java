@@ -49,7 +49,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 import java.util.Locale;
 
-public class EntityMinion extends EntityTameable implements IRangedAttackMob {
+public class EntityMinion extends EntityTameable implements IRangedAttackMob, com.electrifiedded.necromancy.api.IMinionBody {
 
     public static final String UNDEFINED = "UNDEFINED";
 
@@ -58,6 +58,7 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
     private static final DataParameter<String> ARM_LEFT = EntityDataManager.createKey(EntityMinion.class, DataSerializers.STRING);
     private static final DataParameter<String> ARM_RIGHT = EntityDataManager.createKey(EntityMinion.class, DataSerializers.STRING);
     private static final DataParameter<String> LEGS = EntityDataManager.createKey(EntityMinion.class, DataSerializers.STRING);
+    private static final DataParameter<Byte> MUTANT_FLAGS = EntityDataManager.createKey(EntityMinion.class, DataSerializers.BYTE);
     private static final DataParameter<Byte> SADDLE = EntityDataManager.createKey(EntityMinion.class, DataSerializers.BYTE);
     @SuppressWarnings("unchecked")
     private static final DataParameter<String>[] PARTS = new DataParameter[]{HEAD, TORSO, ARM_LEFT, ARM_RIGHT, LEGS};
@@ -109,6 +110,7 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
             dataManager.register(p, UNDEFINED);
         }
         dataManager.register(SADDLE, (byte) 0);
+        dataManager.register(MUTANT_FLAGS, (byte) 0);
     }
 
     @Override
@@ -245,6 +247,9 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
                 counted = true;
                 MinionCounter.get(world).add(getOwnerId(), 1);
             }
+            if (com.electrifiedded.necromancy.compat.mutants.MutantCompat.loaded()) {
+                com.electrifiedded.necromancy.compat.mutants.MutantPowers.tick(this, getBodyPartsNames(), this::setMutantFlags);
+            }
             EntityLivingBase target = getAttackTarget();
             if (target != null && (!target.isEntityAlive() || !shouldAttackEntity(target, getOwner())
                     || (target instanceof EntityPlayer p && (p.isCreative() || p.isSpectator())))) {
@@ -306,6 +311,12 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
     public boolean processInteract(EntityPlayer player, EnumHand hand) {
         if (!world.isRemote) {
             ItemStack held = player.getHeldItem(hand);
+            // sneak + empty hand: off to work (only with Helpful Villagers installed)
+            if (hand == EnumHand.MAIN_HAND && player.isSneaking() && held.isEmpty() && isOwner(player) && !isBeingRidden()
+                    && Necromancy.workerBridge != null) {
+                Necromancy.workerBridge.toWorker(this, player);
+                return true;
+            }
             if (!getSaddled()) {
                 if (!held.isEmpty() && held.getItem() == Items.SADDLE) {
                     NecroEntityBase mob = getMob(BodyPartLocation.Torso);
@@ -349,6 +360,7 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
         return height * 0.75D + extra;
     }
 
+    @Override
     public boolean getSaddled() {
         return (dataManager.get(SADDLE) & 1) != 0;
     }
@@ -371,6 +383,7 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
         }
     }
 
+    @Override
     public String[] getBodyPartsNames() {
         String[] list = new String[PARTS.length];
         for (int i = 0; i < PARTS.length; i++) {
@@ -461,12 +474,34 @@ public class EntityMinion extends EntityTameable implements IRangedAttackMob {
     public void handleStatusUpdate(byte id) {
         if (id == 4) {
             attackTimer = 10;
-        } else {
+            com.electrifiedded.necromancy.api.MinionAnim.start(this, com.electrifiedded.necromancy.api.MinionAnim.MELEE);
+        } else if (!com.electrifiedded.necromancy.api.MinionAnim.handle(this, id)) {
             super.handleStatusUpdate(id);
         }
     }
 
+    /** Hands the "counted in the owner's minion limit" flag over (to its working form). */
+    public boolean takeCounted() {
+        boolean c = counted;
+        counted = false;
+        return c;
+    }
+
+    public void setCounted(boolean c) {
+        counted = c;
+    }
+
+    @Override
     public int getAttackTimer() {
         return attackTimer;
+    }
+
+    @Override
+    public int getMutantFlags() {
+        return dataManager.get(MUTANT_FLAGS);
+    }
+
+    public void setMutantFlags(int flags) {
+        if (getMutantFlags() != flags) dataManager.set(MUTANT_FLAGS, (byte) flags);
     }
 }

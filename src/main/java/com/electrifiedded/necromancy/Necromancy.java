@@ -40,7 +40,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-@Mod(modid = ReferenceNecromancy.MOD_ID, name = ReferenceNecromancy.MOD_NAME, version = Reference.VERSION, dependencies = "required-after:archaiclib@[1.1.0,)")
+@Mod(modid = ReferenceNecromancy.MOD_ID, name = ReferenceNecromancy.MOD_NAME, version = Reference.VERSION, dependencies = "required-after:archaiclib@[1.21.0,);after:helpfulvillagers@[1.2.0,)")
 public class Necromancy {
 
     public static final CreativeTabs tabNecromancy = new CreativeTabNecro(CreativeTabs.getNextID(), ReferenceNecromancy.MOD_NAME, 1)
@@ -63,6 +63,9 @@ public class Necromancy {
     @SidedProxy(clientSide = "com.electrifiedded.necromancy.core.proxy.ClientProxy", serverSide = "com.electrifiedded.necromancy.core.proxy.CommonProxy")
     public static CommonProxy proxy;
 
+    /** Helpful Villagers integration (minions as workers); null when that mod is absent. */
+    public static com.electrifiedded.necromancy.entity.WorkerBridge workerBridge;
+
     @Mod.Instance(ReferenceNecromancy.MOD_ID)
     public static Necromancy instance;
 
@@ -81,6 +84,18 @@ public class Necromancy {
         RegistryBlocksNecromancy.initBlocks();
         RegistryNecromancyItems.initItems();
         RegistryNecromancyEntities.initEntities();
+        com.electrifiedded.necromancy.compat.mutants.MutantCompat.preInit();
+        if (net.minecraftforge.fml.common.Loader.isModLoaded("helpfulvillagers")) {
+            try {
+                workerBridge = (com.electrifiedded.necromancy.entity.WorkerBridge) Class
+                        .forName("com.electrifiedded.necromancy.compat.helpfulvillagers.MinionWorkers").getDeclaredConstructor().newInstance();
+                if (event.getSide().isClient()) workerBridge.clientPreInit();
+                loggerNecromancy.info("Helpful Villagers found: minions can be sent to work");
+            } catch (Throwable t) {
+                loggerNecromancy.error("Helpful Villagers integration failed", t);
+                workerBridge = null;
+            }
+        }
 
         proxy.preInit();
 
@@ -99,7 +114,13 @@ public class Necromancy {
     @EventHandler
     public void postInit(FMLPostInitializationEvent event) {
         ItemNecroSkull.initSkulls();
+        com.electrifiedded.necromancy.compat.mutants.MutantCompat.postInit();
         sewingRecipeHandler = new CraftingManagerSewing();
+        // JEI/HEI: the 4x4 sewing recipes (body parts, mutant parts too) with the "+" button into the machine
+        com.electrifiedded.archaiclib.jei.ArchaicJei.registerGridCategory(new com.electrifiedded.archaiclib.jei.ArchaicJei.GridCategory(
+                "necromancy.sewing", "Necromancy", "necromancy.jei.sewing", 4, 4,
+                new net.minecraft.item.ItemStack(com.electrifiedded.necromancy.block.RegistryBlocksNecromancy.sewing),
+                this::jeiSewingRecipes).transfer(com.electrifiedded.necromancy.inventory.ContainerSewing.class, 36, 0));
     }
 
     @EventHandler
@@ -113,5 +134,18 @@ public class Necromancy {
             PropertyManager manager = new PropertyManager(new File("server.properties"));
             maxSpawn = manager.getIntProperty("max_minion_spawn", -1);
         }
+    }
+
+    private java.util.List<com.electrifiedded.archaiclib.jei.ArchaicJei.GridRecipe> jeiSewingRecipes() {
+        java.util.List<com.electrifiedded.archaiclib.jei.ArchaicJei.GridRecipe> out = new java.util.ArrayList<>();
+        if (sewingRecipeHandler == null) return out;
+        for (com.electrifiedded.necromancy.recipes.ISewingRecipe r : sewingRecipeHandler.getRecipes()) {
+            if (r instanceof com.electrifiedded.necromancy.recipes.ShapedRecipes4x4 sr) {
+                out.add(com.electrifiedded.archaiclib.jei.ArchaicJei.GridRecipe.shaped(sr.getWidth(), sr.getHeight(), sr.getItems(), sr.getRecipeOutput()));
+            } else if (r instanceof com.electrifiedded.necromancy.recipes.ShapelessRecipes4x4 sl) {
+                out.add(com.electrifiedded.archaiclib.jei.ArchaicJei.GridRecipe.shapeless(sl.getItems(), sl.getRecipeOutput()));
+            }
+        }
+        return out;
     }
 }
