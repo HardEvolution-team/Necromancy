@@ -40,7 +40,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
 
-@Mod(modid = ReferenceNecromancy.MOD_ID, name = ReferenceNecromancy.MOD_NAME, version = Reference.VERSION, dependencies = "required-after:archaiclib@[1.21.0,);after:helpfulvillagers@[1.2.0,)")
+@Mod(modid = ReferenceNecromancy.MOD_ID, name = ReferenceNecromancy.MOD_NAME, version = Reference.VERSION, guiFactory = "com.electrifiedded.necromancy.client.gui.NecroGuiFactory", dependencies = "required-after:archaiclib@[1.40.0,);after:helpfulvillagers@[1.2.0,)")
 public class Necromancy {
 
     public static final CreativeTabs tabNecromancy = new CreativeTabNecro(CreativeTabs.getNextID(), ReferenceNecromancy.MOD_NAME, 1)

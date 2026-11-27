@@ -25,7 +25,7 @@ public class TileEntityAltarRenderer extends TileEntitySpecialRenderer<TileEntit
     private final ModelBook modelBook = new ModelBook();
     private final ResourceLocation book = new ResourceLocation("textures/entity/enchanting_table_book.png");
     private final ModelAltar model = new ModelAltar();
-    private final Random rand = new Random();
+    private final Random rand = new com.electrifiedded.archaiclib.util.FastRandom();
 
     @Override
     public void render(TileEntityAltar altar, double d, double d1, double d2, float partialTicks, int destroyStage, float alpha) {

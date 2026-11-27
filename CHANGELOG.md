@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.12.1
+### Added
+- In-game config screen (Mods → Necromancy → Config); changes apply immediately, no restart needed.
+
+## 1.12.0
+### Added
+- Config `organ_drops`: `enabled` (turn organ drops off completely), `listMode` blacklist/whitelist, `entities` (entity ids) and `modIds` (whole mods).
+
+### Fixed
+- Organ drops now go through the normal mob drop event: they obey `/gamerule doMobLoot false` and mods/datapacks that clear or change mob drops.
+
+## 1.11.1
+### Changed
+- Performance: uses ArchaicLib 1.40.0 FastRandom instead of java.util.Random, plus the 1.40.0 cached block-state / allocation-free legacy world calls. Requires ArchaicLib 1.40.0+.
+
 ## 1.11.0
 Requires ArchaicLib 1.21.0+. Optional: Mutant Creatures Legacy, Helpful Villagers 1.6.0+.
 

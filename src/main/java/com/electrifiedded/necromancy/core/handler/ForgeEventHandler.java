@@ -65,19 +65,25 @@ public class ForgeEventHandler {
         target.playSound(net.minecraft.init.SoundEvents.ENTITY_ZOMBIE_VILLAGER_CURE, 0.6F, 1.6F);
     }
 
-    @SubscribeEvent
-    public void onLivingDeath(LivingDeathEvent evt) {
-        if (evt.getEntity() instanceof EntityLiving && !(evt.getEntity() instanceof com.electrifiedded.necromancy.entity.EntityMinion) && !evt.getEntity().world.isRemote) {
-            int meta = switch (evt.getEntity().world.rand.nextInt(100)) {
-                case 0 -> 0;
-                case 1 -> 1;
-                case 2, 3, 4, 5 -> 2;
-                case 6 -> 3;
-                default -> -1;
-            };
-            if (meta >= 0) {
-                evt.getEntity().entityDropItem(new ItemStack(RegistryNecromancyItems.organs, 1, meta), 1);
-            }
+    /** Organ drops: go through LivingDropsEvent so doMobLoot, drop-cancelling mods and looting hooks apply. */
+    @SubscribeEvent(priority = net.minecraftforge.fml.common.eventhandler.EventPriority.HIGH)
+    public void onLivingDrops(net.minecraftforge.event.entity.living.LivingDropsEvent evt) {
+        net.minecraft.entity.EntityLivingBase e = evt.getEntityLiving();
+        if (!(e instanceof EntityLiving) || e instanceof com.electrifiedded.necromancy.entity.EntityMinion || e.world.isRemote) return;
+        if (!e.world.getGameRules().getBoolean("doMobLoot")) return;
+        if (!ConfigurationNecromancy.organDropAllowed(e)) return;
+        int meta = switch (e.world.rand.nextInt(100)) {
+            case 0 -> 0;
+            case 1 -> 1;
+            case 2, 3, 4, 5 -> 2;
+            case 6 -> 3;
+            default -> -1;
+        };
+        if (meta >= 0) {
+            net.minecraft.entity.item.EntityItem item = new net.minecraft.entity.item.EntityItem(e.world, e.posX, e.posY + 1, e.posZ,
+                    new ItemStack(RegistryNecromancyItems.organs, 1, meta));
+            item.setDefaultPickupDelay();
+            evt.getDrops().add(item);
         }
     }
 
